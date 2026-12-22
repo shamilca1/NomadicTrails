@@ -1,5 +1,13 @@
 # Nomadic Trails
 
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/shamilca1/NomadicTrails)
+
+The Blueprint creates a paid Node web service in Singapore with a 1 GB persistent disk mounted at `/opt/render/project/src/data`. Review the cost before deploying. Enter a new, unique `ADMIN_PASSWORD` in Render. Never put it in Git.
+
+When the service is live, open its URL with `/admin` appended. A new deployment starts with sample treks and bookings paused. Close any example dates individually, add real dates, then choose **Reopen all bookings**. The local database is not transferred. Keep the disk attached across deployments. Use **Manual Deploy** in Render for future releases.
+
+## Local setup
+
 Run with Node.js 26. From this folder, run `npm ci` on a fresh checkout and `npm start`. Open [the homepage](http://127.0.0.1:3000/) or [admin](http://127.0.0.1:3000/admin).
 
 The first start generates a password in `data/admin-password.txt` unless you supply ADMIN_PASSWORD. Keep the entire data directory private. The database in `data/nomadic.sqlite` contains photos, contact details and payment references. Back it up with the server stopped. Use persistent storage, HTTPS, SECURE_COOKIE=1 and a strong ADMIN_PASSWORD for deployment. The server defaults to loopback. HOST and PORT override the bind address.

@@ -8,6 +8,8 @@ const random = () => crypto.randomBytes(24).toString("hex");
 const memory = process.env.TEST_DB === "memory";
 if (!memory) fs.mkdirSync("data", { recursive: true });
 let password = process.env.ADMIN_PASSWORD;
+if (process.env.RENDER && !password?.trim())
+  throw Error("Set ADMIN_PASSWORD in the Render environment.");
 if (!password) {
   if (!fs.existsSync("data/admin-password.txt"))
     fs.writeFileSync("data/admin-password.txt", random(), { mode: 0o600 });
@@ -24,7 +26,10 @@ db.exec(`
 const query = (sql) => db.prepare(sql);
 const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 if (!query("SELECT * FROM settings").get()) {
-  db.exec("BEGIN; INSERT INTO settings VALUES (0)");
+  db.exec("BEGIN");
+  query("INSERT INTO settings VALUES (?)").run(
+    process.env.START_CLOSED === "1" ? 1 : 0,
+  );
   const samples = [
     [
       "Kedarkantha Trek",
@@ -129,6 +134,10 @@ const server = http.createServer(async (req, res) => {
     const sid = req.headers.cookie?.match(/(?:^|; *)session=([a-f0-9]+)/)?.[1];
     const admin = sessions.get(sid) > Date.now();
     if (req.method === "GET") {
+      if (path === "/healthz") {
+        query("SELECT closed FROM settings").get();
+        return send({ ok: true });
+      }
       if (["/", "/treks", "/booking", "/admin"].includes(path))
         return send(
           fs.readFileSync("public/index.html"),

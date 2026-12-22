@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: nomadic-trails
+    runtime: node
+    region: singapore
+    branch: main
+    plan: 0.5c-512mb
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    disk:
+      name: nomadic-data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "26.13.1"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: SECURE_COOKIE
+        value: "1"
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: START_CLOSED
+        value: "1"
