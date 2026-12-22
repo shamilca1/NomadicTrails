@@ -119,113 +119,329 @@ function booking({ treks }) {
   };
   trek.onchange();
 }
-let filter = "",
-  slotFilter = "";
+
+const icons = {
+  logout: "M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5",
+  refresh: "M20 11a8 8 0 1 0-2 6M20 4v7h-7",
+  right: "m9 5 7 7-7 7",
+  left: "m15 5-7 7 7 7",
+  down: "m5 9 7 7 7-7",
+  close: "m6 6 12 12M18 6 6 18",
+  plus: "M5 12h14M12 5v14",
+  print: "M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z",
+  calendar: "M4 5h16v16H4zM8 3v4m8-4v4M4 10h16",
+  people:
+    "M15 20v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2M12.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7m1 3a5 5 0 0 1 4 5",
+};
+const icon = (name) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
+const indiaDay = (date) =>
+  new Date(date.getTime() + 19800000).toISOString().slice(0, 10);
+const niceDate = (
+  value,
+  opts = { day: "numeric", month: "long", year: "numeric" },
+) => new Date(value).toLocaleDateString("en-GB", { timeZone: "UTC", ...opts });
+let calendarMonth, expanded;
+function showDialog(title, content) {
+  const dialog = $("#panel");
+  dialog.innerHTML = `<div class="panel-head"><h2 id="panel-title">${escapeText(title)}</h2><button class="plain" aria-label="Dismiss">${icon("close")}</button></div>${content}`;
+  dialog.querySelector("button").onclick = () => dialog.close();
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+function addTrek() {
+  showDialog(
+    "Add trek",
+    `<form data-action="trek">
+  ${input("name", "Trek name", "text", 'maxlength="120"')}
+  <label>Description<textarea required name="description" maxlength="1500"></textarea></label>
+  ${input("price", "Price per person (INR)", "number", 'min="1" value="5999"')}
+  ${input("image", "Photo (JPEG, PNG or WebP, up to 8 MB)", "file", 'accept="image/jpeg,image/png,image/webp"')}
+  <button>Save trek</button>${message}</form>`,
+  );
+}
+function addSlot(trek) {
+  const min = `min="${indiaDay(new Date())}"`;
+  showDialog(
+    "Add slot",
+    `<form data-action="slot"><strong>${escapeText(trek.name)}</strong>
+  <input type="hidden" name="trek" value="${trek.id}">
+  <div class="pair">${input("start", "Start date", "date", min)}${input("end", "End date", "date", min)}</div>
+  ${input("capacity", "Maximum people", "number", 'min="1"')}
+  <button>Save slot</button>${message}</form>`,
+  );
+  $("[name=start]").onchange = (e) => ($("[name=end]").min = e.target.value);
+}
+function renderCalendar(today, slots, bookings, openDay) {
+  calendarMonth ||= today.slice(0, 7);
+  const first = new Date(calendarMonth + "-01");
+  const days = new Date(first);
+  days.setUTCMonth(first.getUTCMonth() + 1, 0);
+  const offset = (first.getUTCDay() + 6) % 7;
+  const title = niceDate(first, { month: "long", year: "numeric" });
+  const items = [];
+  for (let n = 1; n <= days.getUTCDate(); n++) {
+    const day = calendarMonth + "-" + String(n).padStart(2, "0");
+    const trips = slots.filter((s) => s.start <= day && day <= s.end);
+    const received = bookings.filter((b) => b.day === day);
+    const info = `${niceDate(day)}, ${trips.length} trek slots, ${received.length} bookings received`;
+    items.push(
+      `<button class="day ${trips.length ? "scheduled" : ""} ${received.length ? "received" : ""}" data-day="${day}" ${today === day ? 'aria-current="date"' : ""} title="${info}" aria-label="${info}">${n}</button>`,
+    );
+  }
+  $("#calendar").innerHTML =
+    `<div class="month"><strong aria-live="polite">${title}</strong><button class="plain" data-month="0">Today</button>
+    <button class="plain" data-month="-1" aria-label="Previous month">${icon("left")}</button><button class="plain" data-month="1" aria-label="Next month">${icon("right")}</button></div>
+    <div class="days">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span>${d}</span>`).join("")}${"<i></i>".repeat(offset)}${items.join("")}</div>
+    <div class="legend"><span>Trek dates</span><span>Bookings received</span></div>`;
+  $("#calendar").onclick = (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.dataset.day) return openDay(btn.dataset.day);
+    const move = Number(btn.dataset.month);
+    first.setUTCMonth(first.getUTCMonth() + move);
+    calendarMonth = move ? first.toISOString().slice(0, 7) : today.slice(0, 7);
+    renderCalendar(today, slots, bookings, openDay);
+    $(`[data-month="${move}"]`).focus({ preventScroll: true });
+  };
+}
 function dashboard({ login, treks, closed, bookings }) {
+  const header = $("header");
+  header.innerHTML = `<a href="/" aria-label="Nomadic Trails home"><img src="/logo.png" alt=""></a><h1>Admin</h1>`;
   if (login) {
-    main.innerHTML = `<form class="login" data-action="login"><h1>Admin sign in</h1>${input("password", "Password", "password", 'autocomplete="current-password"')}<button>Sign in</button>${message}</form>`;
+    expanded = calendarMonth = undefined;
+    main.innerHTML = `<form class="login" data-action="login"><h2>Admin sign in</h2>${input("password", "Password", "password", 'autocomplete="current-password"')}<button>Sign in</button>${message}</form>`;
     return;
   }
-  const slots = treks.flatMap((t) => t.slots);
-  main.innerHTML = `<div class="bar"><h1>Bookings</h1>
-    <button class="outline" id="refresh">Refresh</button><button id="pause">${closed ? "Reopen" : "Close"} all bookings</button><button class="outline" id="logout">Sign out</button></div>
-    <p>${bookings.length} people booked · ${treks.length} treks · ${closed ? "Bookings closed" : slots.filter((s) => s.active).length + " open slots"}</p>
-    <div class="tools">
-    <details><summary>Add trek</summary><form data-action="trek">
-    ${input("name", "Trek name")}<label>Description<textarea required name="description" maxlength="1500"></textarea></label>
-    ${input("price", "Price per person (Rs.)", "number", 'min="1" value="5999"')}
-    ${input("image", "Photo (up to 8 MB)", "file", 'accept="image/jpeg,image/png,image/webp"')}
-    <button>Save trek</button>${message}</form></details>
-    <details><summary>Add slot</summary><form data-action="slot"><label>Trek<select required name="trek">${options(treks)}</select></label>
-    <div class="pair">${input("start", "Start", "date")}${input("end", "End", "date")}</div>
-    ${input("capacity", "Maximum people", "number", 'min="1"')}
-    <button>Save slot</button>${message}</form></details></div>
-    <output id="error" role="alert"></output>
-    <div class="bar filters"><label>Trek<select id="filter"><option value="">All treks</option>${options(treks)}</select></label>
-    <label>Slot<select id="slotFilter"></select></label><button id="print">Print / Save PDF</button></div>
-    <section id="counts"></section><section id="roster"></section>`;
-  const select = $("#filter"),
-    dates = $("#slotFilter");
-  document.getElementById("refresh").onclick = () =>
-    load().catch(
-      (e) => (document.getElementById("error").textContent = e.message),
+  header.insertAdjacentHTML(
+    "beforeend",
+    `<button class="plain" id="logout">Sign out ${icon("logout")}</button>`,
+  );
+  const now = new Date(),
+    today = indiaDay(now),
+    month = today.slice(0, 7);
+  for (const b of bookings)
+    b.day = indiaDay(new Date(b.created.replace(" ", "T") + "Z"));
+  const slots = treks
+    .flatMap((t) => t.slots)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const upcoming = slots.filter((s) => s.start >= today);
+  const capacity = upcoming.reduce((total, s) => total + s.capacity, 0);
+  const reserved = upcoming.reduce((total, s) => total + s.booked, 0);
+  const label = (s) => `${byId(treks, s.trek).name} · ${dateRange(s, true)}`;
+  const status = (s) =>
+    s.start < today
+      ? s.end < today
+        ? "Past"
+        : "In progress"
+      : !s.left
+        ? "Full"
+        : s.closed
+          ? "Closed"
+          : closed
+            ? "Paused"
+            : s.left + " left";
+  const count = (period) =>
+    bookings.filter((b) => b.day.startsWith(period)).length;
+  const nextStart = (t) =>
+    t.slots.find((s) => s.start >= today)?.start || "9999-12-31";
+  const ordered = [...treks].sort(
+    (a, b) =>
+      nextStart(a).localeCompare(nextStart(b)) || a.name.localeCompare(b.name),
+  );
+  expanded ??= new Set(ordered.slice(0, 1).map((t) => t.id));
+  main.innerHTML = `<section class="overview">
+    <div class="insights">
+      <div class="insight-heading"><h2>Booking insights</h2><button id="refresh" class="plain" aria-label="Refresh dashboard" title="Refresh dashboard">${icon("refresh")}</button></div>
+      <div class="metrics">
+        <button class="plain" id="today"><strong>${count(today)}</strong>Bookings today</button>
+        <button class="plain" id="this-month"><strong>${count(month)}</strong>Bookings this month</button>
+      </div>
+      <div class="capacity"><strong>Upcoming capacity</strong><span>${reserved} of ${capacity} places booked</span></div>
+      <progress value="${reserved}" max="${capacity || 1}" aria-label="Upcoming places booked"></progress>
+      <div class="updated">${upcoming.filter((s) => s.active).length} open slots · Updated ${now.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })} IST</div>
+    </div>
+    <section id="calendar" aria-label="Trek and booking calendar"></section>
+  </section>
+  <output id="error" role="alert"></output>
+  <div class="actions"><h2>Treks &amp; slots</h2>
+    <button class="plain" id="all">${icon("people")}All bookings (${bookings.length})</button>
+    <button class="outline ${closed ? "" : "danger"}" id="pause">${closed ? "Reopen" : "Close"} all bookings</button>
+  </div>
+  ${closed ? '<p class="notice">All bookings are paused. Individually closed slots stay closed when you reopen.</p>' : ""}
+  <section id="counts">${ordered
+    .map(
+      (t) => `<details data-trek="${t.id}" ${expanded.has(t.id) ? "open" : ""}>
+    <summary><span>${escapeText(t.name)}</span>${icon("down")}</summary>
+    ${
+      t.slots
+        .map(
+          (s) => `<div class="slot-row">
+      <button class="plain slot-date" data-jump="${s.start}" title="Show in calendar">${icon("calendar")}${dateRange(s, true)}</button>
+      <span class="availability ${!s.active ? "inactive" : s.left <= 5 ? "low" : ""}">${status(s)}</span>
+      <span class="booked"><b>${s.booked}/${s.capacity}</b> bookings</span>
+      <button class="outline" data-view="${s.id}">View bookings</button>
+      <button class="outline ${s.closed ? "" : "danger"}" data-slot="${s.id}" ${s.start < today ? "disabled" : ""}>${s.closed ? "Reopen" : "Close"} slot</button>
+    </div>`,
+        )
+        .join("") || '<p class="empty">No slots scheduled yet.</p>'
+    }
+    <button class="plain add-slot" data-add="${t.id}">${icon("plus")}Add slot</button>
+  </details>`,
+    )
+    .join("")}</section>
+  <button id="add-trek">${icon("plus")}Add trek</button>
+  <dialog id="panel" aria-labelledby="panel-title"></dialog><section id="printout"></section>`;
+  for (const d of main.querySelectorAll("details"))
+    d.ontoggle = () => {
+      if (d.isConnected)
+        expanded[d.open ? "add" : "delete"](Number(d.dataset.trek));
+    };
+  function roster(slotId = "", period = "", trekId = "") {
+    const title =
+      period === today
+        ? "Bookings today"
+        : period === month
+          ? "Bookings this month"
+          : period
+            ? "Bookings received"
+            : "Bookings";
+    const subtitle = period
+      ? (period.length === 7
+          ? niceDate(period + "-01", { month: "long", year: "numeric" })
+          : niceDate(period)) + " · IST"
+      : "";
+    showDialog(
+      title,
+      `<div id="roster">
+      ${subtitle ? `<p>${subtitle}</p>` : ""}
+      <div class="pair"><label>Trek<select id="filter"><option value="">All treks</option>${options(treks)}</select></label>
+      <label>Slot<select id="slotFilter"></select></label></div>
+      <div class="roster-bar"><strong id="total"></strong><button id="print">${icon("print")}Print / Save PDF</button></div>
+      <div id="people"></div>${message}</div>`,
     );
-  select.value = filter;
-  function render() {
-    const chosen = slots.filter(
-      (s) =>
-        (!filter || s.trek == filter) && (!slotFilter || s.id == slotFilter),
-    );
-    const people = bookings.filter((b) => byId(chosen, b.slot));
-    const label = (s) =>
-      escapeText(byId(treks, s.trek).name) + " · " + dateRange(s, true);
-    $("#counts").innerHTML =
-      chosen
-        .map(
-          (
-            s,
-          ) => `<div class="bar row"><strong>${label(s)}</strong><span>${s.booked} / ${s.capacity} booked · ${s.active ? s.left + " available" : !s.left ? "Full" : closed || s.closed ? "Closed" : "Past"}</span>
-    <button class="outline" data-slot="${s.id}">${s.closed ? "Reopen" : "Close"} slot</button></div>`,
-        )
-        .join("") || "<p>No slots yet.</p>";
-    $("#roster").innerHTML =
-      "<h2>Booking list (" +
-      people.length +
-      ")</h2>" +
-      people
-        .map(
-          (b) => `<section class="person">
-    <strong>#${b.id} · ${escapeText(b.name)} · ${b.age} · ${escapeText(b.gender)}</strong>
-    <div>${label(byId(slots, b.slot))}</div>
-    <div>${escapeText(b.phone)} · ${escapeText(b.email)}</div><div>${escapeText(b.address)}</div>
-    <div>Payment ID · ${escapeText(b.payment)}</div></section>`,
-        )
-        .join("");
-  }
-  function updateDates() {
-    dates.innerHTML =
-      '<option value="">All slots</option>' +
-      slots
-        .filter((s) => !filter || s.trek == filter)
-        .map(
-          (s) =>
-            `<option value="${s.id}">${filter ? "" : escapeText(byId(treks, s.trek).name) + " · "}${dateRange(s, true)}</option>`,
-        )
-        .join("");
-    dates.value = slotFilter;
+    const filter = $("#filter"),
+      dates = $("#slotFilter");
+    if (slotId) filter.value = byId(slots, slotId).trek;
+    else filter.value = trekId;
+    $("#panel").onclose = () => $("#printout")?.replaceChildren();
+    function updateSlots() {
+      dates.innerHTML =
+        '<option value="">All slots</option>' +
+        slots
+          .filter((s) => !filter.value || s.trek == filter.value)
+          .map(
+            (s) =>
+              `<option value="${s.id}">${filter.value ? dateRange(s, true) : escapeText(label(s))}</option>`,
+          )
+          .join("");
+    }
+    function render() {
+      const chosen = slots.filter(
+        (s) =>
+          (!filter.value || s.trek == filter.value) &&
+          (!dates.value || s.id == dates.value),
+      );
+      const ids = new Set(chosen.map((s) => s.id));
+      const people = bookings.filter(
+        (b) => ids.has(b.slot) && b.day.startsWith(period),
+      );
+      $("#total").textContent =
+        `${people.length} booking${people.length === 1 ? "" : "s"}`;
+      $("#people").innerHTML =
+        people
+          .map(
+            (b) => `<section class="person">
+        <strong>#${b.id} · ${escapeText(b.name)} · ${b.age} · ${escapeText(b.gender)}</strong>
+        <div>${escapeText(label(byId(slots, b.slot)))}</div>
+        <div>${escapeText(b.phone)} · ${escapeText(b.email)}</div><div>${escapeText(b.address)}</div>
+        <div>Payment ID · ${escapeText(b.payment)}</div>
+        <div>Booked ${niceDate(b.day)}</div></section>`,
+          )
+          .join("") || '<p class="empty">No bookings for this selection.</p>';
+      const selected = dates.value
+        ? label(chosen[0])
+        : filter.selectedOptions[0].text;
+      $("#printout").innerHTML =
+        `<h2>Nomadic Trails · ${title}</h2><p>${escapeText(selected)} · ${$("#total").textContent}</p><p>${subtitle}</p>` +
+        $("#people").innerHTML;
+      $("#print").onclick = async () => {
+        try {
+          const latest = await api("admin");
+          if (!filter.isConnected || !$("#panel").open) return;
+          if (latest.login) return dashboard(latest);
+          if (latest.bookings[0]?.id !== bookings[0]?.id) {
+            dashboard(latest);
+            roster(dates.value, period, filter.value);
+            $("#roster output").textContent =
+              "New bookings received. Review the updated list before printing.";
+            return;
+          }
+          window.print();
+        } catch (err) {
+          $("#roster output").textContent = err.message;
+        }
+      };
+    }
+    updateSlots();
+    dates.value = slotId;
+    filter.onchange = () => {
+      updateSlots();
+      render();
+    };
+    dates.onchange = render;
     render();
   }
-  select.onchange = () => {
-    filter = select.value;
-    slotFilter = "";
-    updateDates();
-  };
-  dates.onchange = () => {
-    slotFilter = dates.value;
-    render();
-  };
-  updateDates();
+  function openDay(day) {
+    const trips = slots.filter((s) => s.start <= day && day <= s.end);
+    showDialog(
+      niceDate(day),
+      `<h3>Treks on this day</h3>${trips.map((s) => `<button class="agenda plain" data-trip="${s.id}"><span>${escapeText(label(s))}<br>${s.booked}/${s.capacity} booked · ${status(s)}</span>${icon("right")}</button>`).join("") || "<p>No treks scheduled.</p>"}
+      <button id="received">Bookings received (${count(day)})</button>`,
+    );
+    $("#received").onclick = () => roster("", day);
+    for (const btn of main.querySelectorAll("[data-trip]"))
+      btn.onclick = () => roster(btn.dataset.trip);
+  }
+  renderCalendar(today, slots, bookings, openDay);
+  $("#today").onclick = () => roster("", today);
+  $("#this-month").onclick = () => roster("", month);
+  $("#all").onclick = () => roster();
+  $("#add-trek").onclick = addTrek;
   async function change(action, data = {}) {
     try {
-      await api(action, data);
+      if (action) await api(action, data);
       await load();
     } catch (e) {
       $("#error").textContent = e.message;
     }
   }
-  $("#pause").onclick = () => change("close", { closed: !closed });
-  $("#counts").onclick = (e) => {
-    const slot = byId(slots, e.target.dataset.slot);
-    if (slot) change("close", { slot: slot.id, closed: !slot.closed });
-  };
+  $("#refresh").onclick = () => change();
   $("#logout").onclick = () => change("logout");
-  $("#print").onclick = async () => {
-    try {
-      await load();
-      if ($("#roster")) window.print();
-    } catch (e) {
-      $("#error").textContent = e.message;
+  $("#pause").onclick = () => {
+    if (
+      closed ||
+      confirm(
+        "Pause bookings for all treks? Existing reservations will be kept.",
+      )
+    )
+      change("close", { closed: !closed });
+  };
+  $("#counts").onclick = (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const { slot, view, add, jump } = btn.dataset;
+    if (jump) {
+      calendarMonth = jump.slice(0, 7);
+      renderCalendar(today, slots, bookings, openDay);
+      $("#calendar").scrollIntoView({ block: "center" });
+      $(`[data-day="${jump}"]`).focus({ preventScroll: true });
+      return;
     }
+    if (add) return addSlot(byId(treks, add));
+    if (view) return roster(view);
+    const s = byId(slots, slot);
+    change("close", { slot: s.id, closed: !s.closed });
   };
 }
 main.onsubmit = async (e) => {
@@ -252,15 +468,23 @@ main.onsubmit = async (e) => {
     if (action === "book") {
       main.innerHTML = `<h2>Booking received</h2><p>Reference #${result.id} · ${escapeText($("#trek").selectedOptions[0].text)} · ${$("[name=slot]").selectedOptions[0].text}</p><p>Your payment ID is pending review.</p><a href="/treks" class="button">Back to treks</a>`;
     } else {
-      if (action === "slot" || action === "trek") {
-        filter = data.trek || "";
-        slotFilter = "";
+      if (action === "slot") {
+        expanded.add(Number(data.trek));
+        calendarMonth = data.start.slice(0, 7);
       }
       await load();
-      if (action === "trek") {
-        const picker = $("[name=trek]");
-        picker.selectedIndex = picker.options.length - 1;
-        picker.closest("details").open = true;
+      if (action === "trek" && $("#counts")) {
+        const last = [...main.querySelectorAll("[data-trek]")].reduce((a, b) =>
+          Number(a.dataset.trek) > Number(b.dataset.trek) ? a : b,
+        );
+        last.open = true;
+        last.querySelector("[data-add]").click();
+      }
+      if (action === "slot") {
+        const section = document.querySelector(
+          '[data-trek="' + data.trek + '"]',
+        );
+        section?.scrollIntoView({ block: "nearest" });
       }
     }
   } catch (err) {
@@ -271,8 +495,7 @@ main.onsubmit = async (e) => {
 };
 async function load() {
   if (page === "home") {
-    main.innerHTML =
-      `<p>Nomadic Trails is a travel brand built for those who seek experiences beyond the ordinary.<br> Through carefully curated journeys, it brings travellers closer to nature, culture and local communities.<br><span>Every trail is an invitation to explore, connect and discover something new.</span></p>
+    main.innerHTML = `<p>Nomadic Trails is a travel brand built for those who seek experiences beyond the ordinary.<br> Through carefully curated journeys, it brings travellers closer to nature, culture and local communities.<br><span>Every trail is an invitation to explore, connect and discover something new.</span></p>
       <a class="find button" href="/treks">Find Treks</a>
       <footer>Nomadic Trails LLC</footer>`;
   } else if (page === "admin") dashboard(await api("admin"));

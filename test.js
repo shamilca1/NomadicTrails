@@ -89,8 +89,50 @@ async function test() {
   await p.goto(url + "/admin");
   await p.fill("[name=password]", "test");
   await p.click("form button");
+  await p.waitForSelector("#today");
+  assert.equal(await p.textContent("#today strong"), "1");
+  assert.equal(await p.textContent("#this-month strong"), "1");
+  for (const width of [320, 390, 768, 1280]) {
+    await p.setViewportSize({ width, height: 850 });
+    assert(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      "Admin overflow at " + width,
+    );
+    if (process.env.ADMIN_SHOTS)
+      await p.screenshot({ path: "admin-" + width + ".png", fullPage: true });
+  }
+  await p.click(".received");
+  await p.click("#received");
   await p.waitForSelector(".person");
-  await p.locator("summary").first().click();
+  await p.keyboard.press("Escape");
+  const month = await p.textContent(".month strong");
+  await p.click('[data-month="1"]');
+  assert.notEqual(await p.textContent(".month strong"), month);
+  await p.click('[data-month="0"]');
+  assert.equal(await p.textContent(".month strong"), month);
+  await p.locator("[data-jump]").first().click();
+  await p.waitForSelector(".day.scheduled:focus");
+  await p.click('[data-view="2"]');
+  await p.waitForSelector(".person");
+  await p.selectOption("#slotFilter", "1");
+  assert.equal(await p.locator(".person").count(), 0);
+  await p.selectOption("#slotFilter", "2");
+  await p.evaluate(() => {
+    window.print = () => {
+      window.printed = document.querySelector("#printout").textContent;
+    };
+  });
+  await p.click("#print");
+  await p.waitForFunction(() => window.printed?.includes("test@example.com"));
+  await p.emulateMedia({ media: "print" });
+  assert(await p.isVisible("#printout .person"));
+  assert(!(await p.isVisible("#counts")));
+  assert((await p.pdf()).length > 1000);
+  await p.emulateMedia({ media: "screen" });
+  await p.keyboard.press("Escape");
+  await p.click("#add-trek");
   await p.fill("[name=name]", "New trek");
   await p.fill("textarea", "Description");
   await p.setInputFiles("[name=image]", "public/1.webp");
@@ -100,6 +142,10 @@ async function test() {
   await p.fill("[name=capacity]", "1");
   await p.click("[data-action=slot] button");
   await p.waitForSelector('[data-slot="6"]');
+  await p.click('[data-day="2099-01-02"].scheduled');
+  await p.click('[data-trip="6"]');
+  assert.equal(await p.inputValue("#slotFilter"), "6");
+  await p.keyboard.press("Escape");
   const book = (payment) =>
     fetch(url + "/api/book", {
       method: "POST",
@@ -115,10 +161,13 @@ async function test() {
     (await Promise.all([book("A"), book("B")])).sort(),
     [200, 409],
   );
+  p.once("dialog", (d) => d.accept());
   await p.click("#pause");
   await p.waitForSelector('button:text("Reopen all")');
   assert((await (await fetch(url + "/api/treks")).json()).closed);
   assert((await p.pdf()).length > 1000);
+  await p.click("#logout");
+  await p.waitForSelector(".login");
   console.log("Passed");
 }
 test()
