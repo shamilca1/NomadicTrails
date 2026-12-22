@@ -1,0 +1,494 @@
+@font-face {
+  font-family: "Proxima Nova";
+  src: url(/proxima-400.otf) format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Proxima Nova";
+  src: url(/proxima-700.otf) format("opentype");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Proxima Nova";
+  src: url(/proxima-900.otf) format("opentype");
+  font-weight: 900;
+  font-display: swap;
+}
+input::file-selector-button {
+  font: inherit;
+}
+* {
+  box-sizing: border-box;
+}
+:root {
+  --green: #4b876f;
+  --dark: #306e54;
+  --paper: #fcfcfc;
+  --line: #9cbcae;
+  font:
+    clamp(14px, 1.4vw, 28px) "Proxima Nova",
+    Arial,
+    sans-serif;
+  color: #171717;
+  background: var(--paper);
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 5%;
+  padding: 4.15vw 0 2.36vw;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header img {
+  display: block;
+  width: 15.3vw;
+  background: transparent;
+}
+a {
+  color: var(--dark);
+}
+button,
+.button {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  background: var(--green);
+  text-decoration: none;
+  color: white;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 0 1.2em;
+  height: 2.4em;
+  white-space: nowrap;
+}
+button:hover:not(:disabled),
+.button:hover {
+  background: var(--dark);
+  color: white;
+}
+button:disabled {
+  background: #b7c9c1;
+  cursor: default;
+}
+.outline {
+  background: transparent;
+  color: var(--green);
+  border-color: currentColor;
+}
+.booking form button {
+  font-size: 0.9rem;
+  font-weight: 400;
+  height: 2.4em;
+  padding: 0 1.5em;
+  box-shadow: 0 2px 4px #0002;
+}
+
+.home {
+  --logo: 15vw;
+  --logo-top: 8.55svh;
+  --intro: 55.5svh;
+  --gap: 3.55svh;
+  --type: clamp(14px, 1.40625vw, 4svh);
+  --base: 1.45svh;
+  min-height: 100svh;
+  position: relative;
+  background: var(--paper) url(/hills.webp) center top 12.3svh / 100% 102svh
+    no-repeat;
+  color: white;
+  text-align: center;
+}
+.home header {
+  position: absolute;
+  top: var(--logo-top);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+}
+.home header img {
+  width: var(--logo);
+}
+.home main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--intro) 4% 5em;
+  font-size: var(--type);
+  line-height: 1.34;
+}
+.home .find {
+  margin-top: var(--gap);
+  font-size: 1em;
+  font-weight: 400;
+  width: 7.36em;
+  height: 2.16em;
+  min-height: 32px;
+}
+.home footer {
+  position: absolute;
+  bottom: var(--base);
+  opacity: 0.22;
+}
+@media (max-aspect-ratio: 11/8), (max-width: 1080px) and (max-aspect-ratio: 8/5) {
+  .home {
+    --logo: min(20vw, 27svh);
+    --logo-top: 10svh;
+    --intro: 49.7svh;
+    --gap: 6.25svh;
+    --type: clamp(14px, 1.88vw, 3.1svh);
+    --base: 2.25svh;
+    background-size: auto 117%;
+    background-position: 50% 5.5svh;
+  }
+}
+@media (max-aspect-ratio: 1/1), (max-width: 600px) and (orientation: portrait) {
+  .home {
+    --logo: min(39.6vw, 26svh);
+    --logo-top: 6.65svh;
+    --intro: 37.1svh;
+    --gap: 6.25svh;
+    --type: clamp(13px, min(3.43vw, 2.15svh), 30px);
+    --base: 1.75svh;
+    background-size: auto 100%;
+    background-position: 63% 2svh;
+  }
+  .home main {
+    padding-inline: 9%;
+    line-height: 1.44;
+  }
+  .home p br {
+    display: none;
+  }
+  .home p span {
+    display: block;
+    margin-top: 1.44em;
+  }
+  .home .find {
+    font-size: 0.93em;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .home {
+    --intro: 43svh;
+    --gap: 4svh;
+    --logo-top: 4svh;
+    --logo: 26svh;
+    background-size: 100% 103%;
+    background-position: center top 4svh;
+  }
+  .home main {
+    padding-bottom: 3em;
+  }
+}
+.treks main {
+  margin: 4.8vw 5% 8vw 28%;
+}
+article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32.75%;
+  gap: 4.3%;
+  margin-bottom: 3.7vw;
+}
+article img {
+  width: 100%;
+  aspect-ratio: 1.8;
+  border-radius: 1.55vw;
+  object-fit: cover;
+}
+.title,
+.dates,
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  flex-wrap: wrap;
+}
+h1,
+h2 {
+  font-weight: 900;
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 1.68rem;
+  letter-spacing: -0.01em;
+  line-height: 1.32;
+}
+article p {
+  margin: 0.35em 0 0.72em;
+  line-height: 1.19;
+  overflow-wrap: anywhere;
+}
+.dates {
+  gap: 1.2em 0.55em;
+}
+.dates .button,
+.dates button {
+  position: relative;
+  padding: 0 0.94em;
+}
+small {
+  position: absolute;
+  top: 115%;
+  right: 8%;
+  font-size: 0.68em;
+}
+.booking main {
+  margin: 7.45vw 5% 8vw 46.75%;
+}
+form {
+  display: grid;
+  gap: 1.02rem;
+}
+label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  min-width: 0;
+}
+input,
+select,
+textarea {
+  border: none;
+  background: none;
+  color: var(--dark);
+  font:
+    400 1rem "Proxima Nova",
+    Arial,
+    sans-serif;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 1.8em;
+  padding: 0;
+}
+textarea {
+  height: 5em;
+}
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1.07fr;
+  gap: 1.1rem;
+}
+form button {
+  justify-self: start;
+  margin-top: 0.7em;
+}
+.booking form button {
+  border-top-left-radius: 0;
+}
+.booking p {
+  margin: 1em 0;
+}
+output {
+  color: #9e3524;
+  font-size: 0.9rem;
+}
+output:empty {
+  display: none;
+}
+.admin {
+  font-size: 16px;
+}
+.admin header {
+  position: static;
+  padding: 2rem 0;
+}
+.admin header img {
+  width: 160px;
+}
+.admin main {
+  max-width: 1100px;
+  margin: 3rem auto;
+  padding: 0 5% 5rem;
+  box-sizing: content-box;
+}
+.admin h1 {
+  font-size: 2em;
+}
+.admin h2 {
+  font-size: 1.4em;
+  margin: 2em 0 1em;
+}
+.admin p {
+  margin: 1em 0;
+}
+.admin label {
+  font-size: 14px;
+}
+.admin input,
+.admin select,
+.admin textarea {
+  font-size: 16px;
+  margin-top: 0.4em;
+}
+.admin button {
+  font-size: 14px;
+}
+.bar > :first-child {
+  margin-right: auto;
+}
+.tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1em;
+  margin: 2em 0;
+}
+details {
+  padding: 1.2em;
+  background: #e9f2ee;
+  border-radius: 16px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--dark);
+}
+details form {
+  margin-top: 1.5em;
+}
+.login {
+  max-width: 420px;
+  margin: 10vh auto;
+}
+.filters {
+  align-items: end;
+  margin: 2em 0;
+}
+.filters label {
+  flex: 1;
+}
+.row,
+.person {
+  padding: 1em 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+.person {
+  line-height: 1.6;
+}
+@media (max-width: 1100px) {
+  .treks main {
+    margin-left: 15%;
+  }
+  .booking main {
+    margin-left: 32%;
+  }
+}
+@media (max-width: 760px) {
+  header {
+    padding: 25px 0 20px;
+  }
+  header img {
+    width: 135px;
+  }
+  .treks main,
+  .booking main {
+    margin: 30px 5% 60px;
+  }
+  article {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 14px;
+    margin-bottom: 48px;
+  }
+  article img {
+    border-radius: 16px;
+    aspect-ratio: 2.1;
+  }
+  .title {
+    gap: 8px;
+    justify-content: space-between;
+  }
+  h2 {
+    font-size: 1.47rem;
+  }
+  article p {
+    font-size: 15px;
+    line-height: 1.4;
+    margin: 9px 0 14px;
+  }
+  .dates {
+    gap: 20px 6px;
+  }
+  button,
+  .button {
+    min-height: 34px;
+    font-size: 12px;
+  }
+  small {
+    font-size: 10px;
+    top: 105%;
+  }
+  .trip,
+  .tools {
+    grid-template-columns: 1fr;
+  }
+  form {
+    gap: 19px;
+  }
+  label {
+    font-size: 12px;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+    height: 2.15em;
+  }
+  .admin main {
+    margin-top: 24px;
+  }
+  .filters label,
+  .row strong {
+    flex: 1 0 100%;
+  }
+  .admin .pair {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .admin header,
+  .tools,
+  button,
+  .filters,
+  .admin main > p {
+    display: none;
+  }
+  .admin main {
+    padding: 0;
+    margin: 0;
+    font-size: 11pt;
+  }
+  .admin .bar {
+    gap: 4px;
+  }
+}
