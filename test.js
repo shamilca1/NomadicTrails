@@ -2,11 +2,44 @@ const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const sharp = require("sharp");
+const { randomUUID } = require("node:crypto");
+const { once } = require("node:events");
+
+async function testRenderBinding() {
+  const live = spawn(process.execPath, ["server.js"], {
+    env: {
+      ...process.env,
+      RENDER: "true",
+      HOST: "127.0.0.1",
+      PORT: "0",
+      TEST_DB: "memory",
+      ADMIN_PASSWORD: randomUUID(),
+      START_CLOSED: "1",
+    },
+  });
+  live.stderr.pipe(process.stderr);
+  try {
+    const [line] = await Promise.race([
+      once(live.stdout, "data"),
+      once(live, "exit").then(() => {
+        throw Error("Render startup failed");
+      }),
+    ]);
+    const match = /listening on 0\.0\.0\.0:(\d+)/.exec(line.toString());
+    assert(match, line.toString());
+    const response = await fetch(`http://127.0.0.1:${match[1]}/healthz`);
+    assert.deepEqual(await response.json(), { ok: true });
+  } finally {
+    live.kill();
+  }
+}
+
 const url = "http://127.0.0.1:39122";
 const server = spawn(process.execPath, ["server.js"], {
   env: {
     ...process.env,
     PORT: "39122",
+    RENDER: "",
     HOST: "127.0.0.1",
     TEST_DB: "memory",
     ADMIN_PASSWORD: "test",
@@ -15,10 +48,12 @@ const server = spawn(process.execPath, ["server.js"], {
 server.stderr.pipe(process.stderr);
 let browser;
 async function test() {
-  await new Promise((resolve, reject) => {
+  const startup = await new Promise((resolve, reject) => {
     server.stdout.once("data", resolve);
     server.once("exit", reject);
   });
+  assert.match(startup.toString(), /listening on 127\.0\.0\.1:39122/);
+  await testRenderBinding();
   browser = await chromium.launch({ channel: "msedge", headless: true });
   const p = await browser.newPage();
   p.setDefaultTimeout(4000);

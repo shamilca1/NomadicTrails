@@ -309,8 +309,10 @@ const server = http.createServer(async (req, res) => {
     });
   }
 });
-server.listen(
-  Number(process.env.PORT || 3000),
-  process.env.HOST || "127.0.0.1",
-  () => console.log("Nomadic Trails running on port " + server.address().port),
-);
+// Render sets RENDER even when the service was created without render.yaml.
+const host =
+  process.env.RENDER === "true" ? "0.0.0.0" : process.env.HOST || "127.0.0.1";
+server.listen(Number(process.env.PORT || 3000), host, () => {
+  const { address, port } = server.address();
+  console.log(`Nomadic Trails listening on ${address}:${port}`);
+});
